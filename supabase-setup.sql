@@ -39,23 +39,23 @@ using (is_active = true);
 create policy "Admin can view all products"
 on public.products for select
 to authenticated
-using (auth.uid() = 'GANTI-DENGAN-UUID-ADMIN'::uuid);
+using (auth.uid() = 'ecc06c68-7d89-478e-8e38-c885a2846e9d'::uuid);
 
 create policy "Admin can insert products"
 on public.products for insert
 to authenticated
-with check (auth.uid() = 'GANTI-DENGAN-UUID-ADMIN'::uuid);
+with check (auth.uid() = 'ecc06c68-7d89-478e-8e38-c885a2846e9d'::uuid);
 
 create policy "Admin can update products"
 on public.products for update
 to authenticated
-using (auth.uid() = 'GANTI-DENGAN-UUID-ADMIN'::uuid)
-with check (auth.uid() = 'GANTI-DENGAN-UUID-ADMIN'::uuid);
+using (auth.uid() = 'ecc06c68-7d89-478e-8e38-c885a2846e9d'::uuid)
+with check (auth.uid() = 'ecc06c68-7d89-478e-8e38-c885a2846e9d'::uuid);
 
 create policy "Admin can delete products"
 on public.products for delete
 to authenticated
-using (auth.uid() = 'GANTI-DENGAN-UUID-ADMIN'::uuid);
+using (auth.uid() = 'ecc06c68-7d89-478e-8e38-c885a2846e9d'::uuid);
 
 -- STORAGE:
 -- Buat bucket bernama product-images melalui Storage > New bucket.
@@ -77,7 +77,7 @@ on storage.objects for insert
 to authenticated
 with check (
   bucket_id = 'product-images'
-  and auth.uid() = 'GANTI-DENGAN-UUID-ADMIN'::uuid
+  and auth.uid() = 'ecc06c68-7d89-478e-8e38-c885a2846e9d'::uuid
 );
 
 create policy "Admin can update product images"
@@ -85,11 +85,11 @@ on storage.objects for update
 to authenticated
 using (
   bucket_id = 'product-images'
-  and auth.uid() = 'GANTI-DENGAN-UUID-ADMIN'::uuid
+  and auth.uid() = 'ecc06c68-7d89-478e-8e38-c885a2846e9d'::uuid
 )
 with check (
   bucket_id = 'product-images'
-  and auth.uid() = 'GANTI-DENGAN-UUID-ADMIN'::uuid
+  and auth.uid() = 'ecc06c68-7d89-478e-8e38-c885a2846e9d'::uuid
 );
 
 create policy "Admin can delete product images"
@@ -97,5 +97,5 @@ on storage.objects for delete
 to authenticated
 using (
   bucket_id = 'product-images'
-  and auth.uid() = 'GANTI-DENGAN-UUID-ADMIN'::uuid
+  and auth.uid() = 'ecc06c68-7d89-478e-8e38-c885a2846e9d'::uuid
 );
