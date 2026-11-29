@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Produk</title>
+<style>
+:root{--bg:#f5f5fa;--card:#fff;--ink:#191927;--muted:#77778a;--purple:#7652d6;--line:#e8e8ef}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,Arial,sans-serif}
+header{background:#191927;color:#fff;padding:17px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+main{max-width:1000px;margin:28px auto;padding:0 16px}.panel{background:#fff;border:1px solid var(--line);border-radius:17px;padding:22px;margin-bottom:18px}
+h1,h2{margin-top:0}.muted{color:var(--muted)}.hidden{display:none!important}
+label{display:block;font-weight:700;font-size:13px;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit}
+button{border:0;border-radius:10px;padding:10px 14px;font-weight:750;cursor:pointer}.primary{background:var(--purple);color:#fff}.secondary{background:#eeeaf9;color:#5133a2}.danger{background:#fff0f0;color:#b42318}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line);font-size:14px}td img{width:48px;height:42px;object-fit:cover;border-radius:7px}
+.notice{padding:11px 13px;background:#f2efff;color:#4f378f;border-radius:10px;margin:12px 0;font-size:13px}
+@media(max-width:650px){.row{grid-template-columns:1fr}.panel{padding:16px}table{display:block;overflow-x:auto;white-space:nowrap}}
+</style></head>
+<body>
+<header><strong>Store Admin · Manajemen Produk</strong><button id="logout" class="secondary hidden">Keluar</button></header>
+<main>
+<section id="loginPanel" class="panel" style="max-width:430px;margin:45px auto">
+<h1>Login Admin</h1><p class="muted">Masuk menggunakan akun pengelola toko.</p>
+<form id="loginForm"><label>Username</label><input id="username" autocomplete="username" required placeholder="Masukkan username">
+<label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="Masukkan password">
+<div class="actions"><button class="primary" type="submit">Login</button></div></form><p id="loginMsg" class="muted"></p>
+</section>
+<section id="dashboard" class="hidden">
+<div class="panel"><h1>Produk</h1><p class="muted">Tambah dan kelola produk yang tampil di halaman toko. Akun ini hanya memiliki akses produk.</p>
+<div class="notice">Foto produk akan diunggah ke Supabase Storage. Produk aktif tampil otomatis di halaman toko.</div>
+<form id="productForm">
+<input type="hidden" id="productId">
+<div class="row"><div><label>Nama produk *</label><input id="name" required maxlength="100"></div><div><label>Harga (Rupiah) *</label><input id="price" type="number" min="0" step="1" required></div></div>
+<div class="row"><div><label>Kategori</label><input id="category" placeholder="Contoh: Robux"></div><div><label>Foto produk</label><input id="image" type="file" accept="image/*"></div></div>
+<label>Deskripsi</label><textarea id="description" rows="3" placeholder="Keterangan produk"></textarea>
+<label><input id="active" type="checkbox" checked style="width:auto"> Produk aktif / tampil di toko</label>
+<div class="actions"><button class="primary" type="submit" id="saveBtn">Simpan Produk</button><button class="secondary" type="button" id="resetBtn">Kosongkan Form</button></div>
+<p id="formMsg" class="muted"></p></form></div>
+<div class="panel"><h2>Daftar Produk</h2><div id="productList" class="muted">Memuat...</div></div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // Gunakan URL dan anon/publishable key yang sama dengan index.html.
+  const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
+  const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+  // Harus sama dengan username yang kamu tetapkan saat membuat akun di Supabase.
+  const ADMIN_USERNAME = "admin";
+  // Alias email internal. Buat user Supabase dengan email ini; admin cukup login memakai username di atas.
+  const ADMIN_LOGIN_EMAIL = "admin@akun-toko.com";
+  const STORAGE_BUCKET = "product-images";
+  const db = supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  const $ = id => document.getElementById(id);
+  let currentProducts=[];
+
+  async function checkSession(){
+    const {data:{session}}=await db.auth.getSession();
+    if(session){$("loginPanel").classList.add("hidden");$("dashboard").classList.remove("hidden");$("logout").classList.remove("hidden");loadProducts();}
+  }
+  $("loginForm").addEventListener("submit",async e=>{
+    e.preventDefault();$("loginMsg").textContent="Memeriksa akun...";
+    const username=$("username").value.trim();
+    if(username.toLowerCase()!==ADMIN_USERNAME.toLowerCase()){$("loginMsg").textContent="Username atau password salah.";return;}
+    const {error}=await db.auth.signInWithPassword({email:ADMIN_LOGIN_EMAIL,password:$("password").value});
+    if(error){$("loginMsg").textContent="Login gagal. Periksa username/password.";return;}
+    $("loginPanel").classList.add("hidden");$("dashboard").classList.remove("hidden");$("logout").classList.remove("hidden");loadProducts();
+  });
+  $("logout").onclick=async()=>{await db.auth.signOut();location.reload();};
+  function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+  function message(t){$("formMsg").textContent=t;}
+  async function loadProducts(){
+    const {data,error}=await db.from("products").select("*").order("created_at",{ascending:false});
+    if(error){$("productList").textContent="Gagal memuat produk: "+error.message;return;}
+    currentProducts=data||[];renderList();
+  }
+  function renderList(){
+    if(!currentProducts.length){$("productList").textContent="Belum ada produk.";return;}
+    $("productList").innerHTML=`<table><thead><tr><th>Foto</th><th>Produk</th><th>Harga</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${currentProducts.map(p=>`<tr><td><img src="${esc(p.image_url||'https://placehold.co/100x80')}" alt=""></td><td><b>${esc(p.name)}</b><br><small>${esc(p.category||"-")}</small></td><td>Rp${Number(p.price).toLocaleString("id-ID")}</td><td>${p.is_active?"Aktif":"Nonaktif"}</td><td><button class="secondary" onclick="editProduct('${p.id}')">Edit</button> <button class="danger" onclick="deleteProduct('${p.id}')">Hapus</button></td></tr>`).join("")}</tbody></table>`;
+  }
+  window.editProduct=id=>{
+    const p=currentProducts.find(x=>x.id===id);if(!p)return;
+    $("productId").value=p.id;$("name").value=p.name;$("price").value=p.price;$("category").value=p.category||"";$("description").value=p.description||"";$("active").checked=p.is_active;$("image").value="";
+    message("Mode edit produk. Pilih foto baru hanya jika ingin mengganti foto.");
+    window.scrollTo({top:0,behavior:"smooth"});
+  };
+  window.deleteProduct=async id=>{
+    if(!confirm("Yakin ingin menghapus produk ini?"))return;
+    const {error}=await db.from("products").delete().eq("id",id);
+    if(error){alert("Gagal menghapus: "+error.message);return;}loadProducts();
+  };
+  $("resetBtn").onclick=()=>{$("productForm").reset();$("productId").value="";$("active").checked=true;message("");};
+  $("productForm").addEventListener("submit",async e=>{
+    e.preventDefault();const id=$("productId").value;
+    $("saveBtn").disabled=true;message("Menyimpan...");
+    try{
+      let imageUrl=null;
+      if($("image").files[0]){
+        const file=$("image").files[0];
+        if(!file.type.startsWith("image/"))throw new Error("File harus berupa gambar.");
+        if(file.size>5*1024*1024)throw new Error("Ukuran gambar maksimal 5 MB.");
+        const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");
+        const path=`${crypto.randomUUID()}.${ext}`;
+        const {error:upErr}=await db.storage.from(STORAGE_BUCKET).upload(path,file,{upsert:false,contentType:file.type});
+        if(upErr)throw upErr;
+        const {data}=db.storage.from(STORAGE_BUCKET).getPublicUrl(path);imageUrl=data.publicUrl;
+      }
+      const payload={name:$("name").value.trim(),price:Number($("price").value),category:$("category").value.trim()||"Lainnya",description:$("description").value.trim(),is_active:$("active").checked};
+      if(imageUrl)payload.image_url=imageUrl;
+      let result;
+      if(id)result=await db.from("products").update(payload).eq("id",id);
+      else{if(!imageUrl)payload.image_url="";result=await db.from("products").insert(payload);}
+      if(result.error)throw result.error;
+      $("productForm").reset();$("productId").value="";$("active").checked=true;message("Produk berhasil disimpan.");await loadProducts();
+    }catch(err){message("Gagal: "+err.message);}
+    finally{$("saveBtn").disabled=false;}
+  });
+  checkSession();
+</script>
+</body></html>
