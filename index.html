@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Robux Store</title>
+  <meta name="description" content="Toko digital Robux">
+  <style>
+    :root{--bg:#f7f7fb;--card:#fff;--ink:#171725;--muted:#77778a;--accent:#8b5cf6;--line:#ececf2}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,Arial,sans-serif}
+    header{background:#171725;color:#fff;padding:18px max(18px,calc((100% - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+    .brand{font-size:21px;font-weight:850;letter-spacing:.2px}.brand span{color:#c4b5fd}
+    .hero{max-width:1120px;margin:26px auto 18px;padding:26px 22px;border-radius:22px;background:linear-gradient(120deg,#211b3b,#5940a7);color:#fff}
+    .hero h1{margin:0 0 8px;font-size:clamp(25px,4vw,38px)}.hero p{margin:0;color:#e5defe}
+    main{max-width:1120px;margin:0 auto;padding:0 18px 60px}
+    .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.toolbar input{flex:1;min-width:200px}
+    input,select,textarea,button{font:inherit}input,select,textarea{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);outline:none}
+    input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+    .toolbar select{width:auto;min-width:150px}.categories{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+    button{border:0;border-radius:11px;padding:11px 15px;cursor:pointer;font-weight:700}
+    .chip{background:#fff;border:1px solid var(--line);color:var(--muted)}.chip.active,.primary{background:var(--accent);color:#fff}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+    .product{background:var(--card);border:1px solid var(--line);border-radius:17px;overflow:hidden;display:flex;flex-direction:column}
+    .product img{width:100%;height:165px;object-fit:cover;background:#eee}.product .body{padding:14px;display:flex;flex-direction:column;flex:1}
+    .tag{font-size:11px;color:var(--accent);font-weight:800;text-transform:uppercase;letter-spacing:.5px}
+    .product h3{margin:5px 0;font-size:17px}.desc{color:var(--muted);font-size:13px;min-height:38px}
+    .price{font-size:19px;font-weight:850;margin:12px 0}.product button{margin-top:auto}
+    .cartbox{margin-top:30px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px}
+    .cartline{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+    .cartline button{padding:3px 8px;background:#f2efff;color:#5b35ba}
+    .cartfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:15px}
+    .muted{color:var(--muted)}.empty{text-align:center;padding:35px;color:var(--muted);background:#fff;border-radius:16px}
+    footer{text-align:center;color:var(--muted);padding:25px;font-size:13px}
+    @media(max-width:600px){header{padding:15px 18px}.hero{margin:16px 12px}.toolbar select{flex:1}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product img{height:125px}.product .body{padding:11px}.product h3{font-size:15px}.price{font-size:16px}}
+  </style>
+</head>
+<body>
+<header><div class="brand">ROBux<span>STORE</span></div><div>Digital items • Fast service</div></header>
+<section class="hero"><h1>Top up Robux lebih praktis.</h1><p>Pilih produk, masukkan ke keranjang, lalu lanjutkan pesanan melalui WhatsApp.</p></section>
+<main>
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Cari produk...">
+    <select id="sort"><option value="default">Urutkan: Default</option><option value="low">Harga terendah</option><option value="high">Harga tertinggi</option><option value="name">Nama A–Z</option></select>
+  </div>
+  <div class="categories" id="categories"></div>
+  <div id="productGrid" class="grid"><div class="empty">Memuat produk...</div></div>
+  <section class="cartbox">
+    <h2 style="margin:0 0 8px">Keranjang <span class="muted" id="cartCount">(0)</span></h2>
+    <div id="cartItems" class="muted">Keranjang masih kosong.</div>
+    <div class="cartfoot"><strong id="cartTotal">Total: Rp0</strong><button class="primary" id="checkoutBtn">Checkout via WhatsApp</button></div>
+  </section>
+</main>
+<footer>© <span id="year"></span> Robux Store. All rights reserved.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // ISI DENGAN PROJECT URL DAN ANON/PUBLISHABLE KEY SUPABASE.
+  const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
+  const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+  // Format nomor internasional tanpa +, spasi, atau tanda baca. Contoh: 6281234567890
+  const WHATSAPP_NUMBER = "6281234567890";
+
+  const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  let products = [], activeCategory = "Semua";
+  let cart = JSON.parse(localStorage.getItem("robux_cart") || "[]");
+  const rupiah = n => new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n||0);
+  const safe = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  async function loadProducts(){
+    const {data,error}=await db.from("products").select("*").eq("is_active",true).order("created_at",{ascending:false});
+    if(error){document.getElementById("productGrid").innerHTML='<div class="empty">Produk belum dapat dimuat. Periksa konfigurasi Supabase.</div>';console.error(error);return;}
+    products=data||[];renderCategories();renderProducts();
+  }
+  function renderCategories(){
+    const cats=["Semua",...new Set(products.map(p=>p.category).filter(Boolean))];
+    document.getElementById("categories").innerHTML=cats.map(c=>`<button class="chip ${activeCategory===c?'active':''}" data-cat="${safe(c)}">${safe(c)}</button>`).join("");
+    document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{activeCategory=b.dataset.cat;renderCategories();renderProducts();});
+  }
+  function renderProducts(){
+    let list=[...products];const q=document.getElementById("search").value.toLowerCase().trim();
+    if(activeCategory!=="Semua")list=list.filter(p=>p.category===activeCategory);
+    if(q)list=list.filter(p=>(p.name+" "+(p.description||"")+" "+(p.category||"")).toLowerCase().includes(q));
+    const sort=document.getElementById("sort").value;
+    if(sort==="low")list.sort((a,b)=>a.price-b.price);if(sort==="high")list.sort((a,b)=>b.price-a.price);if(sort==="name")list.sort((a,b)=>a.name.localeCompare(b.name));
+    const grid=document.getElementById("productGrid");
+    if(!list.length){grid.innerHTML='<div class="empty">Produk tidak ditemukan.</div>';return;}
+    grid.innerHTML=list.map(p=>`<article class="product">
+      <img src="${safe(p.image_url||'https://placehold.co/600x400?text=Product')}" alt="${safe(p.name)}" onerror="this.src='https://placehold.co/600x400?text=Product'">
+      <div class="body"><div class="tag">${safe(p.category||"Produk")}</div><h3>${safe(p.name)}</h3>
+      <div class="desc">${safe(p.description||"")}</div><div class="price">${rupiah(p.price)}</div>
+      <button class="primary" onclick="addToCart('${p.id}')">Tambah ke Keranjang</button></div></article>`).join("");
+  }
+  function addToCart(id){
+    const p=products.find(x=>x.id===id);if(!p)return;
+    const existing=cart.find(x=>x.id===id);if(existing)existing.qty++;else cart.push({id:p.id,name:p.name,price:p.price,qty:1});
+    saveCart();
+  }
+  function saveCart(){localStorage.setItem("robux_cart",JSON.stringify(cart));renderCart();}
+  function renderCart(){
+    const el=document.getElementById("cartItems");
+    document.getElementById("cartCount").textContent=`(${cart.reduce((s,x)=>s+x.qty,0)})`;
+    if(!cart.length)el.innerHTML='<span class="muted">Keranjang masih kosong.</span>';
+    else el.innerHTML=cart.map(x=>`<div class="cartline"><div><strong>${safe(x.name)}</strong><br><span class="muted">${x.qty} × ${rupiah(x.price)}</span></div><div><strong>${rupiah(x.price*x.qty)}</strong> <button onclick="changeQty('${x.id}',-1)">−</button> <button onclick="changeQty('${x.id}',1)">+</button></div></div>`).join("");
+    document.getElementById("cartTotal").textContent="Total: "+rupiah(cart.reduce((s,x)=>s+x.price*x.qty,0));
+  }
+  function changeQty(id,delta){const x=cart.find(x=>x.id===id);if(!x)return;x.qty+=delta;if(x.qty<=0)cart=cart.filter(y=>y.id!==id);saveCart();}
+  document.getElementById("checkoutBtn").onclick=()=>{
+    if(!cart.length){alert("Keranjang masih kosong.");return;}
+    if(!WHATSAPP_NUMBER||WHATSAPP_NUMBER==="6281234567890"){alert("Atur nomor WhatsApp toko di file index.html terlebih dahulu.");return;}
+    const total=cart.reduce((s,x)=>s+x.price*x.qty,0);
+    const lines=cart.map(x=>`- ${x.name} (${x.qty}x) = ${rupiah(x.price*x.qty)}`).join("\n");
+    const msg=`Halo, saya ingin memesan:\n\n${lines}\n\nTotal: ${rupiah(total)}\n\nNama:\nUsername Roblox:\n`;
+    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`,"_blank");
+  };
+  document.getElementById("search").addEventListener("input",renderProducts);
+  document.getElementById("sort").addEventListener("change",renderProducts);
+  document.getElementById("year").textContent=new Date().getFullYear();
+  renderCart();loadProducts();
+</script>
+</body></html>
