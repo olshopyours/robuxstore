@@ -39,12 +39,22 @@ let cart=JSON.parse(localStorage.getItem("robux_cart")||"[]");const $=id=>docume
 const rupiah=n=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n||0);
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-async function loadStoreSettings(){const {data,error}=await db.from("store_settings").select("*").eq("id",1).maybeSingle();if(error){console.warn("Pengaturan toko:",error.message);return;}if(!data)return;settings=data;const root=document.documentElement;
+async function loadStoreSettings(){const {data,error}=await db.from("store_settings").select("*").eq("id",1).maybeSingle();if(error){console.error("Gagal membaca store_settings. Pastikan role anon mendapat izin SELECT pada tabel public.store_settings:",error.message);return;}if(!data)return;settings=data;const root=document.documentElement;
 const vars={"--accent":data.accent_color,"--bg":data.background_color,"--header":data.header_color,"--header-text":data.header_text_color,"--card":data.card_color,"--ink":data.text_color,"--muted":data.muted_color,"--line":data.line_color,"--font-family":data.font_family,"--button-radius":data.button_radius!=null?data.button_radius+"px":null,"--card-radius":data.card_radius!=null?data.card_radius+"px":null,"--product-image-height":data.product_image_height?data.product_image_height+"px":null,"--grid-min-width":data.grid_min_width?data.grid_min_width+"px":null,"--hero-start":data.hero_start_color,"--hero-end":data.hero_end_color,"--heading-size":data.heading_size?data.heading_size+"px":null,"--body-size":data.body_size?data.body_size+"px":null,"--product-title-size":data.product_title_size?data.product_title_size+"px":null,"--hero-height":data.hero_height?data.hero_height+"px":null,"--hero-align":data.hero_alignment};for(const [k,v] of Object.entries(vars))if(v)root.style.setProperty(k,v);
 document.title=data.browser_title||data.store_name||"Robux Store";const meta=document.querySelector('meta[name="description"]');if(meta&&data.meta_description)meta.content=data.meta_description;$('storeName').textContent=data.store_name||"Robux Store";$('footerName').textContent=data.store_name||"Robux Store";$('heroTitle').textContent=data.tagline||"Top up Robux lebih praktis.";$('heroDescription').textContent=data.hero_description||"Pilih produk dan lanjutkan pesanan.";document.querySelector('header').lastElementChild.textContent=data.header_info_text||"Digital items • Fast service";
 if(data.footer_text)$('footer').innerHTML='© <span id="year">'+new Date().getFullYear()+'</span> '+safe(data.store_name||'Robux Store')+'. '+safe(data.footer_text);
 if(data.instagram_url||data.footer_whatsapp_text){const extra=document.createElement('div');extra.style.marginTop='6px';if(data.instagram_url){const a=document.createElement('a');a.href=data.instagram_url;a.target='_blank';a.rel='noopener';a.textContent='Instagram';a.style.margin='0 8px';extra.appendChild(a);}if(data.footer_whatsapp_text){const s=document.createElement('span');s.textContent=data.footer_whatsapp_text;extra.appendChild(s);}$('footer').appendChild(extra);}
-if(data.logo_url){$('storeLogo').src=data.logo_url;$('storeLogo').classList.remove('hide');}else $('storeLogo').classList.add('hide');
+// Tampilkan logo dari URL Supabase Storage yang tersimpan di store_settings.
+const logoEl=$('storeLogo');
+logoEl.onerror=()=>{console.error('Logo gagal dimuat. Periksa apakah bucket product-images bersifat Public dan URL logo dapat diakses:',data.logo_url);logoEl.classList.add('hide');};
+logoEl.onload=()=>{logoEl.classList.remove('hide');};
+if(typeof data.logo_url==='string' && data.logo_url.trim()){
+  logoEl.src=data.logo_url.trim();
+  logoEl.classList.remove('hide');
+}else{
+  logoEl.removeAttribute('src');
+  logoEl.classList.add('hide');
+}
 if(data.favicon_url){let icon=document.querySelector('link[rel="icon"]');if(!icon){icon=document.createElement('link');icon.rel='icon';document.head.appendChild(icon);}icon.href=data.favicon_url;}
 if(data.hero_image_url)document.querySelector('.hero').style.backgroundImage=`linear-gradient(120deg,${data.hero_start_color||'#211b3b'}bb,${data.hero_end_color||'#5940a7'}bb),url("${data.hero_image_url}")`;
 if(data.card_shadow)root.style.setProperty('--card-shadow','0 5px 18px #0002');
