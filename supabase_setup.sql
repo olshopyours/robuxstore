@@ -1,15 +1,12 @@
 -- =====================================================================
--- SETUP RLS & RPC AUTENTIKASI PELANGGAN + RESET PASSWORD OWNER (PIXELSTORE)
+-- SETUP RLS & RPC AUTENTIKASI PELANGGAN + VIEW/RESET PASSWORD OWNER
 -- =====================================================================
 
--- 1. Aktifkan ekstensi enkripsi password
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
--- 2. Pastikan kolom must_change_password tersedia
+-- 1. Pastikan kolom must_change_password tersedia
 ALTER TABLE public.customers 
 ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE;
 
--- 3. Aktifkan RLS & amankan akses tabel customers
+-- 2. Aktifkan RLS & amankan akses tabel customers (hanya Owner yang bisa membaca tabel langsung)
 ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.customers FROM anon;
@@ -23,7 +20,7 @@ TO authenticated
 USING (auth.uid() = '440246d8-1c4c-42e4-9f40-2d3f84f16e7f'::uuid)
 WITH CHECK (auth.uid() = '440246d8-1c4c-42e4-9f40-2d3f84f16e7f'::uuid);
 
--- 4. Fungsi RPC Registrasi Pelanggan (Password otomatis di-hash bcrypt)
+-- 3. Fungsi RPC Registrasi Pelanggan
 CREATE OR REPLACE FUNCTION public.register_customer(
   p_name TEXT,
   p_email TEXT,
@@ -33,7 +30,7 @@ CREATE OR REPLACE FUNCTION public.register_customer(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, extensions
+SET search_path = public
 AS $$
 DECLARE
   v_row public.customers;
@@ -47,7 +44,7 @@ BEGIN
     trim(p_name),
     lower(trim(p_email)),
     trim(p_phone),
-    crypt(p_password, gen_salt('bf')),
+    p_password,
     FALSE
   )
   RETURNING * INTO v_row;
@@ -62,7 +59,7 @@ BEGIN
 END;
 $$;
 
--- 5. Fungsi RPC Login Pelanggan
+-- 4. Fungsi RPC Login Pelanggan
 CREATE OR REPLACE FUNCTION public.login_customer(
   p_email TEXT,
   p_password TEXT
@@ -70,7 +67,7 @@ CREATE OR REPLACE FUNCTION public.login_customer(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, extensions
+SET search_path = public
 AS $$
 DECLARE
   v_row public.customers;
@@ -78,7 +75,7 @@ BEGIN
   SELECT * INTO v_row
   FROM public.customers
   WHERE lower(email) = lower(trim(p_email))
-    AND password = crypt(p_password, password);
+    AND password = p_password;
 
   IF NOT FOUND THEN
     RETURN NULL;
@@ -94,7 +91,7 @@ BEGIN
 END;
 $$;
 
--- 6. Fungsi RPC Wajib Ganti Password Saat Login
+-- 5. Fungsi RPC Wajib Ganti Password Saat Login
 CREATE OR REPLACE FUNCTION public.update_customer_password(
   p_id UUID,
   p_new_password TEXT
@@ -102,13 +99,13 @@ CREATE OR REPLACE FUNCTION public.update_customer_password(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, extensions
+SET search_path = public
 AS $$
 DECLARE
   v_row public.customers;
 BEGIN
   UPDATE public.customers
-  SET password = crypt(p_new_password, gen_salt('bf')),
+  SET password = p_new_password,
       must_change_password = FALSE
   WHERE id = p_id
   RETURNING * INTO v_row;
@@ -123,12 +120,12 @@ BEGIN
 END;
 $$;
 
--- 7. Fungsi RPC Reset Password Acak Khusus Owner (admin.html)
+-- 6. Fungsi RPC Reset Password Acak Khusus Owner (admin.html)
 CREATE OR REPLACE FUNCTION public.owner_reset_customer_password(p_id UUID)
 RETURNS TEXT
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, extensions
+SET search_path = public
 AS $$
 DECLARE
   v_temp_pass TEXT;
@@ -140,7 +137,7 @@ BEGIN
   v_temp_pass := concat('PX-', upper(substring(md5(random()::text) from 1 for 6)));
 
   UPDATE public.customers
-  SET password = crypt(v_temp_pass, gen_salt('bf')),
+  SET password = v_temp_pass,
       must_change_password = TRUE
   WHERE id = p_id;
 
@@ -148,7 +145,7 @@ BEGIN
 END;
 $$;
 
--- 8. Berikan izin eksekusi fungsi ke publik & staff
+-- 7. Berikan izin eksekusi fungsi ke publik & staff
 GRANT EXECUTE ON FUNCTION public.register_customer(TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.login_customer(TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.update_customer_password(UUID, TEXT) TO anon, authenticated;
