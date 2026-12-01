@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel Admin & Owner - PIXELSTORE</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+  body { background: #0f172a; color: #f8fafc; }
+  
+  /* Login Screen */
+  .login-screen {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .login-card {
+    background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 30px; width: 100%; max-width: 400px;
+  }
+  .login-card h2 { margin-bottom: 8px; color: #38bdf8; }
+  .login-card p { font-size: 13px; color: #94a3b8; margin-bottom: 20px; }
+
+  /* Layout Dashboard */
+  .dashboard { display: none; min-height: 100vh; }
+  .topbar {
+    background: #1e293b; border-bottom: 1px solid #334155; padding: 14px 24px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  }
+  .role-badge {
+    background: #0284c7; color: #fff; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 700;
+  }
+  .role-badge.owner { background: #d97706; }
+
+  .tabs {
+    display: flex; gap: 8px; padding: 16px 24px; background: #0f172a; border-bottom: 1px solid #334155; overflow-x: auto;
+  }
+  .tab-btn {
+    background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 10px 16px;
+    border-radius: 8px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .tab-btn.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
+
+  .container { padding: 24px; max-width: 1280px; margin: 0 auto; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1.6fr; gap: 24px; }
+  @media(max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 20px; margin-bottom: 20px;
+  }
+  .card h3 { margin-bottom: 16px; font-size: 16px; color: #38bdf8; border-bottom: 1px solid #334155; padding-bottom: 10px; }
+
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 12px; font-weight: 600; color: #cbd5e1; margin-bottom: 5px; }
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%; padding: 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 13px;
+  }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+  .btn {
+    background: #38bdf8; color: #0f172a; border: none; padding: 10px 16px; border-radius: 6px;
+    font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.2s;
+  }
+  .btn:hover { opacity: 0.9; }
+  .btn-success { background: #22c55e; color: #fff; }
+  .btn-warning { background: #f59e0b; color: #0f172a; }
+  .btn-danger { background: #ef4444; color: #fff; }
+  .btn-sec { background: #475569; color: #fff; }
+  .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+  /* Preset Swatches */
+  .preset-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .preset-btn {
+    border: 2px solid #475569; border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; background: #0f172a; color: #fff;
+  }
+  .swatch-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #fff; display: inline-block; }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #334155; }
+  th { background: #0f172a; color: #94a3b8; font-weight: 700; }
+  .thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #0f172a; }
+</style>
+</head>
+<body>
+
+<!-- HALAMAN LOGIN STAFF -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <h2>🔐 PANEL ADMIN & OWNER</h2>
+    <p>Masuk menggunakan akun Admin1 atau Owner (Admin2).</p>
+    <div class="form-group">
+      <label>Email Staff</label>
+      <input type="email" id="staffEmail" placeholder="admin@pixelstore.id atau owner@onlineshop.id">
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="staffPass" placeholder="••••••••">
+    </div>
+    <button class="btn" style="width:100%;" onclick="staffLogin()">MASUK KE PANEL</button>
+    <p style="margin-top:14px;font-size:11px;color:#64748b;">
+      Default Admin1: admin@pixelstore.id / admin123<br>
+      Default Owner: owner@onlineshop.id / owner123
+    </p>
+  </div>
+</div>
+
+<!-- DASHBOARD UTAMA -->
+<div class="dashboard" id="dashboardScreen">
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <strong>⚙️ PANEL PENGELOLA TOKO</strong>
+      <span class="role-badge" id="roleBadge">ADMIN 1</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <a href="index.html" target="_blank" class="btn btn-sec btn-sm" style="text-decoration:none;">🌐 Lihat Website</a>
+      <button class="btn btn-danger btn-sm" onclick="staffLogout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('tabProducts', this)">A. Kelola Produk & Promo</button>
+    <button class="tab-btn" onclick="switchTab('tabTheme', this)">B. Logo & Tema</button>
+    <button class="tab-btn" onclick="switchTab('tabPayments', this)">C. Pembayaran</button>
+    <button class="tab-btn" onclick="switchTab('tabOrders', this)">D. Pesanan Masuk</button>
+    <button class="tab-btn" id="ownerTabBtn" style="display:none;border-color:#f59e0b;" onclick="switchTab('tabCustomers', this)">👑 Manajemen Akun Pelanggan (Owner)</button>
+  </div>
+
+  <div class="container">
+
+    <!-- ================= TAB A: KELOLA PRODUK & PROMO ================= -->
+    <div class="panel active" id="tabProducts">
+      <div class="grid-2">
+        <div>
+          <div class="card">
+            <h3 id="prodFormTitle">➕ Tambah / Edit Produk</h3>
+            <input type="hidden" id="editProdId">
+            <div class="form-group"><label>Nama Produk *</label><input type="text" id="prodName" placeholder="Contoh: 800 Robux"></div>
+            <div class="row-2">
+              <div class="form-group"><label>Kategori</label><input type="text" id="prodCat" placeholder="Robux / Gamepass"></div>
+              <div class="form-group"><label>Rating (1.0 - 5.0)</label><input type="number" step="0.1" id="prodRating" value="5.0"></div>
+            </div>
+            <div class="row-3">
+              <div class="form-group"><label>Harga Jual (Rp) *</label><input type="number" id="prodPrice"></div>
+              <div class="form-group"><label>Harga Coret (Rp)</label><input type="number" id="prodOldPrice" value="0"></div>
+              <div class="form-group"><label>Stok</label><input type="number" id="prodStock" value="10"></div>
+            </div>
+            <div class="form-group"><label>Deskripsi Produk</label><textarea id="prodDesc" rows="2"></textarea></div>
+            <div class="form-group">
+              <label>Upload Foto Produk</label>
+              <input type="file" id="prodFile" accept="image/*">
+              <input type="hidden" id="prodImageUrl">
+            </div>
+            <div class="form-group">
+              <label><input type="checkbox" id="prodActive" checked style="width:auto;"> Aktifkan / Tampilkan di Website</label>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn" onclick="saveProduct()">SIMPAN PRODUK</button>
+              <button class="btn btn-sec" onclick="resetProductForm()">BATAL / BARU</button>
+            </div>
+          </div>
+
+          <!-- Generate Kode Promo 10% -->
+          <div class="card">
+            <h3>🎟️ Generate Kode Promo (Diskon 10%)</h3>
+            <div style="display:flex;gap:8px;margin-bottom:12px;">
+              <input type="text" id="newPromoCode" placeholder="Kode acak atau ketik manual" style="flex:1;padding:8px;background:#0f172a;border:1px solid #334155;color:#fff;border-radius:6px;">
+              <button class="btn btn-warning btn-sm" onclick="generateRandomPromo()">Acak</button>
+              <button class="btn btn-success btn-sm" onclick="savePromo()">Buat 10%</button>
+            </div>
+            <div id="promoList" style="font-size:13px;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>📦 Daftar Produk</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Foto</th><th>Nama & Kategori</th><th>Harga</th><th>Stok</th><th>Status</th><th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="prodTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB B: LOGO & TEMA ================= -->
+    <div class="panel" id="tabTheme">
+      <div class="grid-2">
+        <div class="card">
+          <h3>🎨 Pengaturan Identitas & Warna</h3>
+          <div class="form-group"><label>Nama Toko</label><input type="text" id="setStoreName"></div>
+          <div class="form-group"><label>Teks Pengumuman Top Bar (Berjalan)</label><input type="text" id="setMarquee"></div>
+          <div class="form-group"><label>Nomor WhatsApp Admin (628xxx)</label><input type="text" id="setWaAdmin"></div>
+          
+          <div class="form-group">
+            <label>Upload Logo (Warna tema otomatis disesuaikan dengan warna logo!)</label>
+            <input type="file" id="logoFileInput" accept="image/*" onchange="handleLogoUploadAndExtractColor(event)">
+            <div style="margin-top:8px;display:flex;align-items:center;gap:12px;">
+              <img id="previewLogo" src="" style="height:48px;border:1px solid #475569;display:none;">
+              <button type="button" class="btn btn-sec btn-sm" onclick="resetLogo()">Reset Logo</button>
+            </div>
+          </div>
+
+          <div class="row-3">
+            <div class="form-group"><label>Warna Utama</label><input type="color" id="setPrimaryColor" style="height:40px;"></div>
+            <div class="form-group"><label>Warna Sekunder</label><input type="color" id="setSecondaryColor" style="height:40px;"></div>
+            <div class="form-group"><label>Warna Latar</label><input type="color" id="setBgColor" style="height:40px;"></div>
+          </div>
+
+          <div class="form-group">
+            <label>Pilihan Warna Solid Siap Pakai (Non-Gradasi)</label>
+            <div class="preset-grid">
+              <button type="button" class="preset-btn" onclick="applyColorPreset('#ec4899','#fbcfe8','#ffffff')"><span class="swatch-dot" style="background:#ec4899;"></span>Pink - Putih</button>
+              <button type="button" class="preset-btn" onclick="applyColorPreset('#8b5cf6','#ddd6fe','#ffffff')"><span class="swatch-dot" style="background:#8b5cf6;"></span>Ungu - Putih</button>
+              <button type="button" class="preset-btn" onclick="applyColorPreset('#111827','#4b5563','#ffffff')"><span class="swatch-dot" style="background:#111827;"></span>Hitam - Putih</button>
+              <button type="button" class="preset-btn" onclick="applyColorPreset('#0284c7','#bae6fd','#ffffff')"><span class="swatch-dot" style="background:#0284c7;"></span>Biru - Putih</button>
+              <button type="button" class="preset-btn" onclick="applyColorPreset('#00ff88','#ffcc00','#0f0f1a')"><span class="swatch-dot" style="background:#00ff88;"></span>Neon - Gelap (Default)</button>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
+            <button class="btn btn-success" onclick="saveStoreSettings()">SIMPAN PERUBAHAN</button>
+            <button class="btn btn-warning" onclick="resetThemeOnly()">Reset Tema</button>
+            <button class="btn btn-danger" onclick="resetAllAppearance()">Reset Seluruh Tampilan</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>👁️ Pratinjau Skema Warna Aktif</h3>
+          <div id="themePreviewBox" style="padding:24px;border-radius:8px;border:2px solid #334155;">
+            <h2 id="prevTitle" style="margin-bottom:8px;">PIXELSTORE</h2>
+            <p id="prevSub" style="margin-bottom:14px;font-size:13px;">Contoh tampilan warna latar, warna utama, dan aksen sekunder pada halaman depan toko.</p>
+            <span id="prevBtn1" style="padding:8px 14px;font-weight:bold;display:inline-block;margin-right:8px;">Tombol Utama</span>
+            <span id="prevBtn2" style="padding:8px 14px;font-weight:bold;display:inline-block;">Aksen Sekunder</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB C: METODE PEMBAYARAN ================= -->
+    <div class="panel" id="tabPayments">
+      <div class="grid-2">
+        <div class="card">
+          <h3>💳 Tambah / Edit Metode Pembayaran</h3>
+          <input type="hidden" id="editPayId">
+          <div class="form-group">
+            <label>Jenis Pembayaran</label>
+            <select id="payType" onchange="toggleQrisUploadField()">
+              <option value="QRIS">QRIS</option>
+              <option value="DANA">DANA</option>
+              <option value="GoPay">GoPay</option>
+              <option value="OVO">OVO</option>
+              <option value="ShopeePay">ShopeePay</option>
+              <option value="Transfer Bank">Transfer Bank</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Nama Penyedia / Bank (Contoh: BCA, BRI, QRIS All Payment)</label><input type="text" id="payProvider"></div>
+          <div class="row-2">
+            <div class="form-group"><label>Nomor Rekening / No. E-Wallet</label><input type="text" id="payNumber"></div>
+            <div class="form-group"><label>Nama Pemilik Rekening</label><input type="text" id="payHolder"></div>
+          </div>
+          <div class="form-group" id="qrisUploadGroup">
+            <label>Upload Gambar QRIS</label>
+            <input type="file" id="qrisFile" accept="image/*">
+            <input type="hidden" id="qrisUrl">
+          </div>
+          <div class="form-group"><label>Instruksi Pembayaran</label><textarea id="payInstructions" rows="2" placeholder="Contoh: Transfer sesuai nominal lalu konfirmasi ke WhatsApp"></textarea></div>
+          <div class="form-group">
+            <label><input type="checkbox" id="payActive" checked style="width:auto;"> Aktifkan Metode Pembayaran Ini</label>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn" onclick="savePaymentMethod()">SIMPAN PEMBAYARAN</button>
+            <button class="btn btn-sec" onclick="resetPayForm()">BATAL</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>📋 Daftar Metode Pembayaran</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Jenis</th><th>Penyedia</th><th>No. Rek / QRIS</th><th>Atas Nama</th><th>Status</th><th>Aksi</th></tr>
+              </thead>
+              <tbody id="payTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB D: PESANAN MASUK ================= -->
+    <div class="panel" id="tabOrders">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <h3 style="margin:0;border:none;">📥 Daftar Pesanan Masuk</h3>
+          <button class="btn btn-sm" onclick="loadOrders()">🔄 Muat Ulang Pesanan</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kode Pesanan</th>
+                <th>Pelanggan (Roblox / IG / HP)</th>
+                <th>Total Bayar</th>
+                <th>Metode Bayar</th>
+                <th>Status Bayar</th>
+                <th>Status Pesanan</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB OWNER: MANAJEMEN AKUN PELANGGAN ================= -->
+    <div class="panel" id="tabCustomers">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <h3 style="margin:0;border:none;color:#f59e0b;">👑 Manajemen Akun Pelanggan (Khusus Owner)</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="text" id="custSearchInput" onkeyup="filterCustomers()" placeholder="Cari email, nama, atau no. HP..." style="padding:8px 12px;background:#0f172a;border:1px solid #334155;color:#fff;border-radius:6px;min-width:250px;">
+            <button class="btn btn-sm" onclick="loadCustomers()">🔄 Muat Ulang Akun</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nama Pelanggan</th>
+                <th>Email</th>
+                <th>Nomor HP</th>
+                <th>Keamanan Akun</th>
+                <th>Status Login</th>
+                <th>Aksi Keamanan</th>
+              </tr>
+            </thead>
+            <tbody id="customersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<canvas id="colorCanvas" style="display:none;"></canvas>
+
+<script>
+// ================= KONFIGURASI SUPABASE =================
+const SUPABASE_URL = 'https://btwlklugckigbmodpguq.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable__M2TW4kpClADOkzeGyjMgg_tZp5dZqK';
+// Identitas staf ditentukan dari UID Supabase Auth, bukan data dari browser/database.
+const STAFF_ACCOUNTS = {
+  'f90041dd-ac6b-4edf-b64a-6ad550ce8d50': { email: 'admin@pixelstore.id', role: 'admin', label: 'ADMIN 1' },
+  '440246d8-1c4c-42e4-9f40-2d3f84f16e7f': { email: 'owner@onlineshop.id', role: 'owner', label: 'OWNER (ADMIN 2)' }
+};
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
+let currentStaff = null;
+let allProducts = [];
+let allPayments = [];
+let allOrders = [];
+let allCustomers = [];
+let currentLogoUrl = '';
+
+window.addEventListener('DOMContentLoaded', async () => {
+  const { data: { session }, error } = await db.auth.getSession();
+  if (error) console.error('Gagal membaca sesi:', error.message);
+  if (session) await validateStaffSession(session.user);
+});
+
+async function staffLogin() {
+  const email = document.getElementById('staffEmail').value.trim().toLowerCase();
+  const password = document.getElementById('staffPass').value;
+  if (!email || !password) return alert('Email dan password wajib diisi.');
+
+  const { data, error } = await db.auth.signInWithPassword({ email, password });
+  if (error || !data.user) return alert('Login gagal. Periksa email dan password Supabase Auth.');
+  const ok = await validateStaffSession(data.user);
+  if (!ok) {
+    await db.auth.signOut();
+    alert('Akun ini tidak terdaftar sebagai Admin 1 atau Owner PIXELSTORE.');
+  }
+}
+
+async function validateStaffSession(user) {
+  const staff = user && STAFF_ACCOUNTS[user.id];
+  if (!staff || (user.email || '').toLowerCase() !== staff.email) {
+    currentStaff = null;
+    document.getElementById('loginScreen').style.display = 'flex';
+    document.getElementById('dashboardScreen').style.display = 'none';
+    return false;
+  }
+  currentStaff = { id: user.id, email: staff.email, role: staff.role, label: staff.label };
+  await initDashboard();
+  return true;
+}
+
+async function staffLogout() {
+  await db.auth.signOut();
+  currentStaff = null;
+  location.reload();
+}
+
+async function initDashboard() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('dashboardScreen').style.display = 'block';
+  const badge = document.getElementById('roleBadge');
+  if (currentStaff.role === 'owner') {
+    badge.innerText = '👑 OWNER (ADMIN 2)';
+    badge.classList.add('owner');
+    document.getElementById('ownerTabBtn').style.display = 'inline-block';
+    await loadCustomers();
+  } else {
+    badge.innerText = '🛡️ ADMIN 1';
+    badge.classList.remove('owner');
+    document.getElementById('ownerTabBtn').style.display = 'none';
+  }
+  await loadProducts();
+  await loadPromos();
+  await loadStoreSettings();
+  await loadPayments();
+  await loadOrders();
+}
+
+function switchTab(panelId, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(panelId).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ================= UPLOAD FILE HELPER =================
+async function uploadToStorage(file, folder) {
+  const ext = file.name.split('.').pop();
+  const fileName = `${folder}/${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
+  const { error } = await db.storage.from('store-assets').upload(fileName, file);
+  if (error) throw error;
+  const { data } = db.storage.from('store-assets').getPublicUrl(fileName);
+  return data.publicUrl;
+}
+
+// ================= A. KELOLA PRODUK & PROMO =================
+async function loadProducts() {
+  const { data } = await db.from('products').select('*').order('created_at', { ascending: false });
+  allProducts = data || [];
+  const tbody = document.getElementById('prodTableBody');
+  tbody.innerHTML = allProducts.map(p => `
+    <tr>
+      <td><img class="thumb" src="${p.image_url || 'https://placehold.co/80x80/0f172a/38bdf8?text=IMG'}"></td>
+      <td><strong>${p.name}</strong><br><small style="color:#94a3b8;">${p.category} • ⭐ ${p.rating}</small></td>
+      <td>Rp ${Number(p.price).toLocaleString('id-ID')}${p.old_price > 0 ? `<br><s style="color:#64748b;font-size:11px;">Rp ${Number(p.old_price).toLocaleString('id-ID')}</s>` : ''}</td>
+      <td>${p.stock}</td>
+      <td>
+        <button class="btn btn-sm ${p.is_active ? 'btn-success' : 'btn-sec'}" onclick="toggleProductActive('${p.id}', ${!p.is_active})">
+          ${p.is_active ? 'Aktif' : 'Disembunyikan'}
+        </button>
+      </td>
+      <td>
+        <button class="btn btn-warning btn-sm" onclick="editProduct('${p.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">Hapus</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function saveProduct() {
+  const id = document.getElementById('editProdId').value;
+  const name = document.getElementById('prodName').value.trim();
+  const category = document.getElementById('prodCat').value.trim() || 'Robux';
+  const price = Number(document.getElementById('prodPrice').value);
+  const old_price = Number(document.getElementById('prodOldPrice').value) || 0;
+  const stock = Number(document.getElementById('prodStock').value) || 0;
+  const rating = Number(document.getElementById('prodRating').value) || 5.0;
+  const description = document.getElementById('prodDesc').value.trim();
+  const is_active = document.getElementById('prodActive').checked;
+  let image_url = document.getElementById('prodImageUrl').value;
+
+  if (!name || !price) return alert('Nama produk dan harga jual wajib diisi!');
+
+  const fileInput = document.getElementById('prodFile');
+  if (fileInput.files.length > 0) {
+    image_url = await uploadToStorage(fileInput.files[0], 'products');
+  }
+
+  const payload = { name, category, price, old_price, stock, rating, description, image_url, is_active };
+
+  if (id) {
+    await db.from('products').update(payload).eq('id', id);
+  } else {
+    await db.from('products').insert([payload]);
+  }
+
+  resetProductForm();
+  await loadProducts();
+  alert('Produk berhasil disimpan!');
+}
+
+function editProduct(id) {
+  const p = allProducts.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('editProdId').value = p.id;
+  document.getElementById('prodName').value = p.name;
+  document.getElementById('prodCat').value = p.category;
+  document.getElementById('prodPrice').value = p.price;
+  document.getElementById('prodOldPrice').value = p.old_price;
+  document.getElementById('prodStock').value = p.stock;
+  document.getElementById('prodRating').value = p.rating;
+  document.getElementById('prodDesc').value = p.description;
+  document.getElementById('prodImageUrl').value = p.image_url;
+  document.getElementById('prodActive').checked = p.is_active;
+}
+
+async function toggleProductActive(id, state) {
+  await db.from('products').update({ is_active: state }).eq('id', id);
+  await loadProducts();
+}
+
+async function deleteProduct(id) {
+  if (!confirm('Hapus produk ini?')) return;
+  await db.from('products').delete().eq('id', id);
+  await loadProducts();
+}
+
+function resetProductForm() {
+  document.getElementById('editProdId').value = '';
+  document.getElementById('prodName').value = '';
+  document.getElementById('prodPrice').value = '';
+  document.getElementById('prodOldPrice').value = '0';
+  document.getElementById('prodStock').value = '10';
+  document.getElementById('prodDesc').value = '';
+  document.getElementById('prodImageUrl').value = '';
+  document.getElementById('prodFile').value = '';
+  document.getElementById('prodActive').checked = true;
+}
+
+// Promo
+function generateRandomPromo() {
+  document.getElementById('newPromoCode').value = 'HEMAT' + Math.random().toString(36).substring(2, 6).toUpperCase();
+}
+async function loadPromos() {
+  const { data } = await db.from('promos').select('*').order('created_at', { ascending: false });
+  document.getElementById('promoList').innerHTML = (data || []).map(pr => `
+    <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #334155;">
+      <span><strong>${pr.code}</strong> (Diskon ${pr.discount_percent}%)</span>
+      <button class="btn btn-danger btn-sm" onclick="deletePromo('${pr.id}')">Hapus</button>
+    </div>
+  `).join('');
+}
+async function savePromo() {
+  const code = document.getElementById('newPromoCode').value.trim().toUpperCase();
+  if (!code) return;
+  await db.from('promos').insert([{ code, discount_percent: 10, is_active: true }]);
+  document.getElementById('newPromoCode').value = '';
+  await loadPromos();
+}
+async function deletePromo(id) {
+  await db.from('promos').delete().eq('id', id);
+  await loadPromos();
+}
+
+// ================= B. LOGO & TEMA (AUTO-EXTRACT WARNA LOGO) =================
+async function loadStoreSettings() {
+  const { data } = await db.from('store_settings').select('*').eq('id', 1).single();
+  if (!data) return;
+  document.getElementById('setStoreName').value = data.store_name;
+  document.getElementById('setMarquee').value = data.marquee_text;
+  document.getElementById('setWaAdmin').value = data.wa_admin;
+  document.getElementById('setPrimaryColor').value = data.primary_color;
+  document.getElementById('setSecondaryColor').value = data.secondary_color;
+  document.getElementById('setBgColor').value = data.bg_color;
+  currentLogoUrl = data.logo_url || '';
+  if (currentLogoUrl) {
+    const img = document.getElementById('previewLogo');
+    img.src = currentLogoUrl;
+    img.style.display = 'block';
+  }
+  updateThemePreview();
+}
+
+function rgbToHex(r, g, b) {
+  return "#" + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+async function handleLogoUploadAndExtractColor(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  // 1. Ekstraksi warna dominan dari logo menggunakan Canvas
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.getElementById('colorCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = 50;
+      canvas.height = 50;
+      ctx.drawImage(img, 0, 0, 50, 50);
+      const data = ctx.getImageData(0, 0, 50, 50).data;
+
+      let rSum = 0, gSum = 0, bSum = 0, count = 0;
+      let maxSat = -1, domR = 0, domG = 255, domB = 136;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i+1], b = data[i+2], a = data[i+3];
+        if (a < 128) continue;
+        // Hindari putih/hitam murni untuk warna utama
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        const sat = max - min;
+        if (sat > maxSat && max > 40 && min < 220) {
+          maxSat = sat; domR = r; domG = g; domB = b;
+        }
+        rSum += r; gSum += g; bSum += b; count++;
+      }
+
+      const primaryHex = rgbToHex(domR, domG, domB);
+      // Warna sekunder komplementer lembut & warna latar bersih
+      const secondaryHex = rgbToHex(Math.min(255, domR + 45), Math.min(255, domG + 45), Math.min(255, domB + 45));
+      const avgBrightness = count ? (rSum + gSum + bSum) / (3 * count) : 128;
+      const bgHex = avgBrightness > 140 ? '#0f0f1a' : '#ffffff';
+
+      document.getElementById('setPrimaryColor').value = primaryHex;
+      document.getElementById('setSecondaryColor').value = secondaryHex;
+      document.getElementById('setBgColor').value = bgHex;
+      updateThemePreview();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+
+  // 2. Upload ke Supabase Storage
+  currentLogoUrl = await uploadToStorage(file, 'logos');
+  const prev = document.getElementById('previewLogo');
+  prev.src = currentLogoUrl;
+  prev.style.display = 'block';
+}
+
+function applyColorPreset(primary, secondary, bg) {
+  document.getElementById('setPrimaryColor').value = primary;
+  document.getElementById('setSecondaryColor').value = secondary;
+  document.getElementById('setBgColor').value = bg;
+  updateThemePreview();
+}
+
+function updateThemePreview() {
+  const p = document.getElementById('setPrimaryColor').value;
+  const s = document.getElementById('setSecondaryColor').value;
+  const bg = document.getElementById('setBgColor').value;
+  const box = document.getElementById('themePreviewBox');
+  box.style.background = bg;
+  box.style.color = (bg.toLowerCase() === '#ffffff' || bg.toLowerCase() === '#f8fafc') ? '#0f172a' : '#ffffff';
+  document.getElementById('prevTitle').style.color = p;
+  document.getElementById('prevBtn1').style.background = p;
+  document.getElementById('prevBtn1').style.color = '#000';
+  document.getElementById('prevBtn2').style.background = s;
+  document.getElementById('prevBtn2').style.color = '#000';
+}
+
+async function saveStoreSettings() {
+  const payload = {
+    store_name: document.getElementById('setStoreName').value.trim() || 'PIXELSTORE',
+    marquee_text: document.getElementById('setMarquee').value.trim(),
+    wa_admin: document.getElementById('setWaAdmin').value.trim(),
+    logo_url: currentLogoUrl,
+    primary_color: document.getElementById('setPrimaryColor').value,
+    secondary_color: document.getElementById('setSecondaryColor').value,
+    bg_color: document.getElementById('setBgColor').value
+  };
+  await db.from('store_settings').update(payload).eq('id', 1);
+  alert('Pengaturan Logo & Tema berhasil disimpan!');
+}
+
+async function resetLogo() {
+  currentLogoUrl = '';
+  document.getElementById('previewLogo').style.display = 'none';
+  document.getElementById('logoFileInput').value = '';
+  await db.from('store_settings').update({ logo_url: '' }).eq('id', 1);
+  alert('Logo berhasil direset!');
+}
+
+async function resetThemeOnly() {
+  applyColorPreset('#00ff88', '#ffcc00', '#0f0f1a');
+  await saveStoreSettings();
+}
+
+async function resetAllAppearance() {
+  if (!confirm('Reset seluruh tampilan (Logo, Nama Toko, Pengumuman, & Warna) ke awal?')) return;
+  currentLogoUrl = '';
+  document.getElementById('previewLogo').style.display = 'none';
+  document.getElementById('setStoreName').value = 'PIXELSTORE';
+  document.getElementById('setMarquee').value = '🔥 PROMO ROBUX MURAH & CEPAT • PROSES 1-5 MENIT • 100% AMAN & GARANSI 🔥';
+  applyColorPreset('#00ff88', '#ffcc00', '#0f0f1a');
+  await saveStoreSettings();
+}
+
+// ================= C. METODE PEMBAYARAN =================
+function toggleQrisUploadField() {
+  const type = document.getElementById('payType').value;
+  document.getElementById('qrisUploadGroup').style.display = type === 'QRIS' ? 'block' : 'none';
+}
+
+async function loadPayments() {
+  const { data } = await db.from('payment_methods').select('*').order('created_at', { ascending: false });
+  allPayments = data || [];
+  document.getElementById('payTableBody').innerHTML = allPayments.map(m => `
+    <tr>
+      <td><strong>${m.type}</strong></td>
+      <td>${m.provider_name}</td>
+      <td>${m.qris_image_url ? `<a href="${m.qris_image_url}" target="_blank" style="color:#38bdf8;">Lihat QRIS</a>` : (m.account_number || '-')}</td>
+      <td>${m.account_holder || '-'}</td>
+      <td>
+        <button class="btn btn-sm ${m.is_active ? 'btn-success' : 'btn-sec'}" onclick="togglePayActive('${m.id}', ${!m.is_active})">
+          ${m.is_active ? 'Aktif' : 'Nonaktif'}
+        </button>
+      </td>
+      <td>
+        <button class="btn btn-warning btn-sm" onclick="editPay('${m.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deletePay('${m.id}')">Hapus</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function savePaymentMethod() {
+  const id = document.getElementById('editPayId').value;
+  const type = document.getElementById('payType').value;
+  const provider_name = document.getElementById('payProvider').value.trim();
+  const account_number = document.getElementById('payNumber').value.trim();
+  const account_holder = document.getElementById('payHolder').value.trim();
+  const instructions = document.getElementById('payInstructions').value.trim();
+  const is_active = document.getElementById('payActive').checked;
+  let qris_image_url = document.getElementById('qrisUrl').value;
+
+  if (!provider_name) return alert('Nama penyedia / bank wajib diisi!');
+
+  const qrisFile = document.getElementById('qrisFile');
+  if (qrisFile.files.length > 0) {
+    qris_image_url = await uploadToStorage(qrisFile.files[0], 'qris');
+  }
+
+  const payload = { type, provider_name, account_number, account_holder, qris_image_url, instructions, is_active };
+  if (id) {
+    await db.from('payment_methods').update(payload).eq('id', id);
+  } else {
+    await db.from('payment_methods').insert([payload]);
+  }
+  resetPayForm();
+  await loadPayments();
+  alert('Metode pembayaran tersimpan!');
+}
+
+function editPay(id) {
+  const m = allPayments.find(x => x.id === id);
+  if (!m) return;
+  document.getElementById('editPayId').value = m.id;
+  document.getElementById('payType').value = m.type;
+  document.getElementById('payProvider').value = m.provider_name;
+  document.getElementById('payNumber').value = m.account_number;
+  document.getElementById('payHolder').value = m.account_holder;
+  document.getElementById('qrisUrl').value = m.qris_image_url;
+  document.getElementById('payInstructions').value = m.instructions;
+  document.getElementById('payActive').checked = m.is_active;
+  toggleQrisUploadField();
+}
+
+async function togglePayActive(id, state) {
+  await db.from('payment_methods').update({ is_active: state }).eq('id', id);
+  await loadPayments();
+}
+
+async function deletePay(id) {
+  if (!confirm('Hapus metode pembayaran ini?')) return;
+  await db.from('payment_methods').delete().eq('id', id);
+  await loadPayments();
+}
+
+function resetPayForm() {
+  document.getElementById('editPayId').value = '';
+  document.getElementById('payProvider').value = '';
+  document.getElementById('payNumber').value = '';
+  document.getElementById('payHolder').value = '';
+  document.getElementById('qrisUrl').value = '';
+  document.getElementById('qrisFile').value = '';
+  document.getElementById('payInstructions').value = '';
+}
+
+// ================= D. PESANAN MASUK =================
+async function loadOrders() {
+  const { data } = await db.from('orders').select('*').order('created_at', { ascending: false });
+  allOrders = data || [];
+  document.getElementById('ordersTableBody').innerHTML = allOrders.map(o => `
+    <tr>
+      <td><strong>${o.order_code}</strong><br><small style="color:#38bdf8;">Unik: ${o.customer_unique_code}</small></td>
+      <td><strong>${o.roblox_username}</strong><br><small>IG: ${o.instagram} | HP: ${o.phone || '-'}</small></td>
+      <td>Rp ${Number(o.total).toLocaleString('id-ID')}</td>
+      <td>${o.payment_method}</td>
+      <td>
+        <select onchange="updateOrderField('${o.id}', 'payment_status', this.value)" style="padding:5px;background:#0f172a;color:#fff;border:1px solid #334155;">
+          <option ${o.payment_status === 'Belum Dibayar' ? 'selected' : ''}>Belum Dibayar</option>
+          <option ${o.payment_status === 'Lunas' ? 'selected' : ''}>Lunas</option>
+        </select>
+      </td>
+      <td>
+        <select onchange="updateOrderField('${o.id}', 'order_status', this.value)" style="padding:5px;background:#0f172a;color:#fff;border:1px solid #334155;">
+          <option ${o.order_status === 'Menunggu Diproses' ? 'selected' : ''}>Menunggu Diproses</option>
+          <option ${o.order_status === 'Diproses' ? 'selected' : ''}>Diproses</option>
+          <option ${o.order_status === 'Selesai' ? 'selected' : ''}>Selesai</option>
+          <option ${o.order_status === 'Dibatalkan' ? 'selected' : ''}>Dibatalkan</option>
+        </select>
+      </td>
+      <td>
+        <button class="btn btn-danger btn-sm" onclick="deleteOrder('${o.id}')">Hapus</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function updateOrderField(id, field, value) {
+  await db.from('orders').update({ [field]: value }).eq('id', id);
+}
+
+async function deleteOrder(id) {
+  if (!confirm('Hapus pesanan ini secara permanen?')) return;
+  await db.from('orders').delete().eq('id', id);
+  await loadOrders();
+}
+
+// ================= OWNER: MANAJEMEN AKUN PELANGGAN =================
+async function loadCustomers() {
+  if (currentStaff.role !== 'owner') return;
+  const { data } = await db.from('customers').select('*').order('created_at', { ascending: false });
+  allCustomers = data || [];
+  renderCustomersTable(allCustomers);
+}
+
+function filterCustomers() {
+  const q = document.getElementById('custSearchInput').value.toLowerCase();
+  const filtered = allCustomers.filter(c =>
+    (c.email || '').toLowerCase().includes(q) ||
+    (c.name || '').toLowerCase().includes(q) ||
+    (c.phone || '').toLowerCase().includes(q)
+  );
+  renderCustomersTable(filtered);
+}
+
+function renderCustomersTable(list) {
+  document.getElementById('customersTableBody').innerHTML = list.map(c => `
+    <tr>
+      <td><strong>${c.name}</strong></td>
+      <td>${c.email}</td>
+      <td>${c.phone || '-'}</td>
+      <td><span style="color:#22c55e;">Terenkripsi (Bcrypt)</span></td>
+      <td>${c.must_change_password ? '<span style="color:#f59e0b;font-weight:bold;">Wajib Ganti Password</span>' : '<span style="color:#22c55e;">Normal</span>'}</td>
+      <td style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn btn-warning btn-sm" onclick="resetRandomCustomerPassword('${c.id}', '${c.email}')">
+          Reset Password Acak
+        </button>
+        <button class="btn btn-sec btn-sm" onclick="toggleForceChangePass('${c.id}', ${!c.must_change_password})">
+          ${c.must_change_password ? 'Batalkan Wajib Ganti' : 'Wajibkan Ganti Saat Login'}
+        </button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function resetRandomCustomerPassword(id, email) {
+  if (!confirm(`Reset password untuk ${email} dan paksa ganti saat login?`)) return;
+  const { data, error } = await db.rpc('owner_reset_customer_password', { p_id: id });
+  if (error) return alert('Gagal reset password: ' + error.message);
+  await loadCustomers();
+  alert(`Password sementara untuk ${email}:
+
+${data}
+
+Berikan password ini ke pelanggan. Pelanggan akan diminta membuat password baru saat login.`);
+}
+
+async function toggleForceChangePass(id, state) {
+  await db.from('customers').update({ must_change_password: state }).eq('id', id);
+  await loadCustomers();
+}
+</script>
+</body>
+</html>
